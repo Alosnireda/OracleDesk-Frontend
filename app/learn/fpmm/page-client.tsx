@@ -169,7 +169,7 @@ export default function FpmmExplainerClient() {
         <h1 className="text-3xl font-bold tracking-tight">Fixed-Product Market Maker Math</h1>
         <p className="text-on-surface-variant text-sm max-w-3xl">
           Every price, fee, and slippage guarantee on OracleDesk derives directly from the pinned constant-product
-          invariant $k = r_{Yes} \cdot r_{No}$. Step through any trade in exact bigint precision, cross-checked live
+          invariant <code>{"k = r_Yes · r_No"}</code>. Step through any trade in exact bigint precision, cross-checked live
           against contract simulations.
         </p>
       </div>
