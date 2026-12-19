@@ -47,6 +47,11 @@ export interface AnalyticsEvents {
   signin_completed: { outcome: Outcome };
   quote_requested: { side: TradeSide; amount: AmountBucket };
   quote_failed: { kind: DescribedError["kind"]; code?: string };
+  /**
+   * `amount` is bucketed from what the user entered: USDC for a buy, shares for a
+   * sell (a share redeems for at most 1 USDC, so the buckets stay comparable).
+   * Sent when the attempt starts, before the wallet prompt; redeem has no amount.
+   */
   trade_submitted: {
     action: TradeAction;
     side?: TradeSide;

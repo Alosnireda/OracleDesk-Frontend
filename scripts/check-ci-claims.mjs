@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * Verifies that CI job names and check commands claimed in CONTRIBUTING.md
- * and docs/architecture.md match .github/workflows/ci.yml.
+ * and docs/architecture.md match .github/workflows/ci.yml, and that package.json
+ * scripts and the README script table only reference things that exist.
  *
  * Usage: node scripts/check-ci-claims.mjs [--root <dir>]
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -112,6 +113,45 @@ function normalizeCmd(line) {
   return tokens;
 }
 
+/** Literal file arguments of `--config`, `node` and `node --test`. Globs and variables are not paths. */
+function scriptTargets(command) {
+  const targets = [];
+  for (const part of command.split(/&&|\|\||;|\|/)) {
+    const tokens = part.trim().split(/\s+/).map((t) => t.replace(/^["']|["']$/g, ""));
+    tokens.forEach((token, i) => {
+      if (token === "--config") targets.push(tokens[i + 1]);
+      else if (token.startsWith("--config=")) targets.push(token.slice("--config=".length));
+    });
+    if (tokens[0] === "node" && !tokens.includes("-e")) targets.push(tokens.slice(1).find((t) => !t.startsWith("-")));
+  }
+  return targets.filter((t) => t && !/[*?{$]/.test(t));
+}
+
+/** Flags package.json scripts that point at files which do not exist. */
+export function checkScriptTargets(pkg, root) {
+  return Object.entries(pkg.scripts ?? {}).flatMap(([name, command]) =>
+    scriptTargets(command)
+      .filter((target) => !existsSync(join(root, target)))
+      .map((target) => `script ${name} references missing file ${target}`),
+  );
+}
+
+/** Flags README script-table rows naming a script or config file that does not exist. */
+function checkReadmeScripts(pkg, root) {
+  const readme = join(root, "README.md");
+  if (!existsSync(readme)) return [];
+  return readFileSync(readme, "utf8").split(/\r?\n/).flatMap((line, i) => {
+    if (!/^\|\s*`npm /.test(line)) return [];
+    const scripts = [...line.matchAll(/`npm run ([\w:-]+)/g)]
+      .filter((m) => !pkg.scripts?.[m[1]])
+      .map((m) => `${readme}:${i + 1}: lists "npm run ${m[1]}", which package.json does not define`);
+    const files = [...line.matchAll(/`([\w./-]+\.(?:mjs|mts|ts))`/g)]
+      .filter((m) => !existsSync(join(root, m[1])))
+      .map((m) => `${readme}:${i + 1}: references missing file ${m[1]}`);
+    return [...scripts, ...files];
+  });
+}
+
 /**
  * Extracts claimed job names and the "Checks (CI runs exactly these)" commands from docs.
  */
@@ -196,6 +236,13 @@ export function checkCiClaims(rootDir = DEFAULT_ROOT) {
         errors.push(`${ciPath}: runs "${tok}", which is omitted from "Checks (CI runs exactly these)" in CONTRIBUTING.md`);
       }
     }
+  }
+
+  const pkgPath = join(rootDir, "package.json");
+  if (existsSync(pkgPath)) {
+    // package.json is saved with a byte-order mark, which JSON.parse rejects.
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf8").replace(/^\uFEFF/, ""));
+    errors.push(...checkScriptTargets(pkg, rootDir), ...checkReadmeScripts(pkg, rootDir));
   }
 
   return errors;

@@ -48,7 +48,7 @@ export function decodeInvoke(envelope: xdr.TransactionEnvelope): { contractId: s
 export type TxPhase =
   | { name: "building" }
   | { name: "simulating" }
-  | { name: "awaiting-signature"; deadline?: TransactionDeadline }
+  | { name: "awaiting-signature"; deadline?: TransactionDeadline; retry?: "stale-sequence" }
   | { name: "submitting"; hash: string }
   | { name: "pending"; hash: string; sentAt: number; attempts: number }
   | { name: "stuck"; hash: string; sinceLedger: number; suggestedFee: bigint }
@@ -80,6 +80,7 @@ export class TxLifecycle<T> {
   private phase: TxPhase = { name: "building" };
   private listeners = new Set<() => void>();
   private aborted = false;
+  private retryNotice?: "stale-sequence";
   /** Incremented per signing attempt; a signature from a superseded attempt is never submitted. */
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -125,6 +126,11 @@ export class TxLifecycle<T> {
         // Ignore listener errors
       }
     }
+  }
+
+  /** Marks the next signature request as a rebuild, so the UI can explain the second wallet prompt. */
+  setRetryNotice(reason?: "stale-sequence"): void {
+    this.retryNotice = reason;
   }
 
   /** Invalidates the signature still pending in the wallet (e.g. "Need more time"). */
@@ -181,7 +187,7 @@ export class TxLifecycle<T> {
 
     // 2. Awaiting signature
     const attempt = ++this.attempt;
-    this.setPhase({ name: "awaiting-signature", deadline });
+    this.setPhase({ name: "awaiting-signature", deadline, retry: this.retryNotice });
     try {
       onPrompt?.();
       await tx.sign();

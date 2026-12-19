@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiClient, ApiError } from "../client";
+import { toReportFields } from "@/lib/stellar/errors";
 import { withOperation } from "@/lib/observability/tracing";
 
 /**
@@ -112,5 +113,21 @@ describe("request tracing (Issue #124)", () => {
     expect(lastHeaders(fetch).get("traceparent")).toBe(
       "00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01",
     );
+  });
+});
+
+describe("ApiError request id (Issue #484)", () => {
+  it("exposes the server's x-request-id and reports it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({ ok: false, error: { code: "INTERNAL", message: "boom" } }, { status: 500, headers: { "x-request-id": "abc" } }),
+      ),
+    );
+
+    const error = (await apiClient.get("/markets").catch((e: unknown) => e)) as ApiError;
+
+    expect(error.requestId).toBe("abc");
+    expect(toReportFields(error).requestId).toBe("abc");
   });
 });

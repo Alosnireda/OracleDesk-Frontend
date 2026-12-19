@@ -1,0 +1,461 @@
+{
+  "responses": {
+    "GET /admin/disputes": {
+      "200": {
+        "id": "uuid",
+        "onChainMarketId": "5",
+        "proposedOutcome": "YES",
+        "proposedAt": "1767225600",
+        "windowEndsAt": "1767312000",
+        "windowRemainingSecs": 85800,
+        "windowRemainingServerSecs": 85791,
+        "verdict": "DISAGREE",
+        "independentOutcome": "NO",
+        "confidence": 0.93,
+        "evidence": {
+          "items": [
+            {
+              "id": "e1",
+              "source": "FRED",
+              "kind": "primary",
+              "cited": true
+            }
+          ]
+        },
+        "evidenceHash": "64-hex",
+        "acknowledgedBy": null,
+        "resolvedAs": null
+      }
+    },
+    "GET /admin/fees": {
+      "200": {
+        "oracle": {
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "stale": false,
+          "policies": {
+            "trade": {
+              "percentile": "p80",
+              "floor": "10000",
+              "cap": "2000000",
+              "budget": "25000000"
+            }
+          },
+          "observed": {
+            "trade": {
+              "sampleCount": 42,
+              "observedResourceRatio": 0.74,
+              "p95ChargedResource": "1850000",
+              "budgetUtilization": 0.074,
+              "warning": false,
+              "refreshedAt": "2026-10-20T00:07:00.000Z"
+            }
+          }
+        },
+        "report": [
+          {
+            "opClass": "trade",
+            "day": "2026-10-20T00:00:00.000Z",
+            "count": 12,
+            "estimatedTotal": "24000000",
+            "chargedTotal": "18200000",
+            "totalCharged": "18200000",
+            "refundedTotal": "5800000",
+            "rentTotal": "120000",
+            "p50Charged": "1450000",
+            "p95Charged": "2100000",
+            "failedCount": 1,
+            "failedCharged": "950000",
+            "chargedToSimulatedRatio": 0.758
+          }
+        ],
+        "byPayer": [
+          {
+            "payer": "G…",
+            "role": "agent",
+            "count": 10,
+            "feeBumpedCount": 0,
+            "estimatedTotal": "20000000",
+            "chargedTotal": "15000000",
+            "refundedTotal": "5000000",
+            "rentTotal": "100000",
+            "failedCount": 1,
+            "failedCharged": "950000"
+          }
+        ],
+        "estimateRowCount": 0
+      }
+    },
+    "GET /admin/indexer/gaps": {
+      "200": [
+        {
+          "id": "uuid",
+          "network": "testnet",
+          "fromLedger": 5000000,
+          "toLedger": 5001200,
+          "detectedAt": "2026-11-23T10:00:00.000Z",
+          "resolvedAt": null,
+          "resolvedBy": null,
+          "note": null
+        }
+      ]
+    },
+    "GET /admin/price-markets/health": {
+      "200": {
+        "open": [
+          {
+            "marketId": "uuid",
+            "onChainMarketId": "12",
+            "question": "Will the Reflector BTC/USD price be at or above 100,000 at 2026-11-01T00:00:00Z?",
+            "status": "ACTIVE",
+            "expiryTimestamp": "2026-11-01T00:00:00.000Z",
+            "secsToClose": 3400,
+            "latestCheck": {
+              "checkedAt": "2026-10-31T23:03:20.000Z",
+              "ledger": 5123456,
+              "severity": "WARN",
+              "health": {
+                "marketId": "uuid",
+                "supported": true,
+                "lastTs": "1793487300",
+                "ageSecs": 500,
+                "decimalsNow": 14,
+                "decimalsChanged": false,
+                "resolutionNow": 300,
+                "resolutionChanged": false,
+                "gapSlots": 1,
+                "severity": "WARN",
+                "reasons": [
+                  "FEED_AGING",
+                  "GRID_GAPS"
+                ]
+              }
+            }
+          }
+        ],
+        "closed": [
+          {
+            "marketId": "uuid",
+            "onChainMarketId": "11",
+            "status": "RESOLVED",
+            "resolvedOutcome": true,
+            "snapshotCaptured": true,
+            "verification": {
+              "eventId": "0005123000-0000000000",
+              "verdict": "CONSISTENT",
+              "detail": {
+                "distanceToThresholdBps": 240,
+                "deviationFromMedianBps": 12
+              },
+              "checkedAt": "2026-10-31T00:05:10.000Z"
+            }
+          }
+        ]
+      }
+    },
+    "GET /agents/calibration": {
+      "200": {
+        "window": "90d",
+        "groupBy": "agentType",
+        "computedAt": "2026-10-18T03:10:00.000Z",
+        "minCalibrationMarkets": 20,
+        "weighting": "time",
+        "slices": [
+          {
+            "groupKey": "TRADER",
+            "insufficientData": false,
+            "nMarkets": 61,
+            "nTraces": 140,
+            "nEff": 48.3,
+            "brier": 0.21,
+            "logLoss": 0.61,
+            "clipped": 0,
+            "buckets": [
+              {
+                "lower": 0.6,
+                "upper": 0.7,
+                "count": 7.4,
+                "nEff": 6.1,
+                "meanPredicted": 0.64,
+                "observed": 0.57,
+                "wilson95": {
+                  "lower": 0.28,
+                  "upper": 0.82
+                }
+              }
+            ],
+            "quantileBuckets": [
+              "…"
+            ],
+            "murphy": {
+              "reliability": 0.012,
+              "resolution": 0.018,
+              "uncertainty": 0.249
+            },
+            "baseline": {
+              "brier": 0.23,
+              "agentBrier": 0.21,
+              "nTraces": 140,
+              "meaningful": true,
+              "note": "…"
+            },
+            "shrinkageK": 0.84
+          },
+          {
+            "groupKey": "MARKET_MAKER",
+            "insufficientData": true,
+            "nMarkets": 4,
+            "nTraces": 4,
+            "nEff": 4
+          }
+        ]
+      }
+    },
+    "GET /auth/challenge/pow": {
+      "200": {
+        "salt": "…",
+        "bits": 18,
+        "expiresAt": "2026-10-07T15:05:00.000Z"
+      }
+    },
+    "GET /auth/contract/challenge": {
+      "200": {
+        "authorization_entries": "<base64 SorobanAuthorizationEntries XDR>",
+        "network_passphrase": "Test SDF Network ; September 2015",
+        "expires_at": "2026-10-07T15:05:00.000Z"
+      }
+    },
+    "GET /markets/on-chain/:onChainMarketId/state": {
+      "200": {
+        "onChainMarketId": "0",
+        "category": "Macro",
+        "close_time": "1789998457",
+        "creator": "C…",
+        "fee_bps": 100,
+        "fees_accrued": "1000000",
+        "lp_claimed": false,
+        "meta_uri": "ipfs://…",
+        "question_hash": "64-hex",
+        "reserve_no": "1599000000",
+        "reserve_yes": "1407129456",
+        "resolution_hash": "64-hex",
+        "sets_minted": "1599000000",
+        "status": {
+          "tag": "Resolved",
+          "outcome": "Yes"
+        },
+        "yesBps": 5319,
+        "source": "chain",
+        "ledger": 123456,
+        "cached": true
+      }
+    },
+    "GET /oracle/markets/:marketId/resolution": {
+      "200": {
+        "marketId": "uuid",
+        "onChainMarketId": "0",
+        "resolverState": "Unconfigured",
+        "marketStatus": {
+          "tag": "Resolved",
+          "outcome": "Yes"
+        },
+        "resolutionHash": "64-hex",
+        "resolutionSpec": {},
+        "dbStatus": "RESOLVED"
+      }
+    },
+    "GET /signer/markets": {
+      "200": {
+        "marketId": "uuid",
+        "onChainMarketId": "5",
+        "question": "…",
+        "closedAt": "…",
+        "resolutionSource": "FRED:DGS10",
+        "resolverState": "SignersPending",
+        "blockedReason": null,
+        "preparedOutcomes": [
+          "YES"
+        ]
+      }
+    },
+    "GET /signer/markets/:marketId/evidence": {
+      "200": {
+        "marketId": "uuid",
+        "onChainMarketId": "5",
+        "question": {
+          "version": 1,
+          "question": "…",
+          "closeTime": 1767225600,
+          "resolutionSource": "…"
+        },
+        "questionHash": "64-hex",
+        "questionUri": "ipfs://…",
+        "resolutionSource": "FRED:DGS10",
+        "closeTime": 1767225600,
+        "spec": {
+          "kind": "signers",
+          "signers": [
+            "G…"
+          ],
+          "threshold": 2,
+          "disputeWindow": 86400
+        },
+        "resolutionHash": "64-hex",
+        "evidenceTraces": [
+          {
+            "id": "uuid",
+            "ipfsCid": "bafy…",
+            "traceHash": "64-hex",
+            "url": "/api/v1/traces/uuid"
+          }
+        ]
+      }
+    },
+    "GET /signer/markets/:marketId/progress": {
+      "200": {
+        "threshold": 2,
+        "signers": [
+          "G…"
+        ],
+        "counts": {
+          "YES": 1,
+          "NO": 0
+        },
+        "countsSource": "api-observed",
+        "attestedBy": [
+          {
+            "signer": "G…",
+            "outcome": "YES",
+            "txHash": "64-hex",
+            "ledger": 123
+          }
+        ],
+        "thresholdReached": false,
+        "split": false,
+        "equivocators": [],
+        "proposal": null,
+        "attestationsOutsideApi": false,
+        "resolverState": "SignersPending"
+      }
+    },
+    "GET /traces/:id/key": {
+      "200": {
+        "kid": "kek-2026-10",
+        "dataKey": "<base64 32 bytes>",
+        "plaintextHash": "64-hex"
+      }
+    },
+    "POST /admin/disputes/:id/cancel-tx": {
+      "200": {
+        "xdr": "AAAA…",
+        "networkPassphrase": "…",
+        "validUntil": "…",
+        "guardian": "G…",
+        "kind": "cancel_proposal",
+        "onChainMarketId": "5"
+      }
+    },
+    "POST /admin/disputes/:id/void-tx": {
+      "200": {
+        "xdr": "AAAA…",
+        "networkPassphrase": "…",
+        "validUntil": "…",
+        "guardian": "G…",
+        "kind": "cancel_proposal",
+        "onChainMarketId": "5"
+      }
+    },
+    "POST /auth/challenge": {
+      "200": {
+        "transaction": "<base64 TransactionEnvelope XDR>",
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "expiresAt": "2026-10-07T15:05:00.000Z"
+      }
+    },
+    "POST /auth/contract/verify": {
+      "200": {
+        "authorization_entries": "<base64 XDR signed by the wallet>"
+      }
+    },
+    "POST /auth/verify": {
+      "200": {
+        "token": "<jwt>",
+        "userId": "<uuid>",
+        "walletAddress": "GABC…"
+      }
+    },
+    "POST /signer/markets/:marketId/attest/prepare": {
+      "200": {
+        "xdr": "AAAA…",
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "validUntil": "2026-10-18T12:05:00.000Z",
+        "outcome": "YES"
+      }
+    },
+    "POST /traces/access/preauthorize": {
+      "200": {
+        "type": "DAILY_PASS",
+        "amountRaw": "5000000",
+        "active": true,
+        "allowed": false,
+        "reason": "ALLOWANCE_DAILY_LIMIT",
+        "dayStart": "2026-11-20T00:00:00.000Z",
+        "dailyLimitRaw": "5000000",
+        "perTraceLimitRaw": "5000000",
+        "spentTodayRaw": "3000000",
+        "reservedRaw": "1000000",
+        "remainingRaw": "1000000",
+        "overageRaw": "0",
+        "wouldOverflowRaw": "4000000"
+      }
+    },
+    "POST /traces/verify": {
+      "200": {
+        "traceId": "uuid",
+        "onChainTraceId": "3",
+        "ipfsCid": "bafy…",
+        "onChainHash": "64-hex",
+        "computedHash": "64-hex",
+        "storedHash": "64-hex",
+        "verified": true,
+        "verifiedAt": "…"
+      }
+    },
+    "POST /trade/copy": {
+      "200": {
+        "copyTradeId": "uuid",
+        "expiresAt": "2026-10-17T03:30:00.000Z",
+        "transactionPayload": {
+          "contractId": "C… (market-core)",
+          "onChainMarketId": "0",
+          "outcome": "Yes",
+          "collateralInRaw": "10000000",
+          "userWallet": "G…",
+          "traceReference": "bafy…"
+        },
+        "instructions": "Quote, then sign market_core.buy with min_shares_out from the quote. Then call PATCH /trade/copy/:id/confirm with the transaction hash."
+      }
+    }
+  },
+  "unparsed": [
+    {
+      "route": "POST /auth/contract/verify",
+      "status": "200",
+      "line": 318
+    },
+    {
+      "route": "GET /traces/access/allowance",
+      "status": "200",
+      "line": 760
+    },
+    {
+      "route": "PUT /traces/access/allowance",
+      "status": "200",
+      "line": 760
+    },
+    {
+      "route": "GET /portfolio",
+      "status": "200",
+      "line": 1032
+    }
+  ]
+}

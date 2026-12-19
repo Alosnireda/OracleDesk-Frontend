@@ -74,7 +74,7 @@ Configuration is validated at startup and before `next build`: contract ids and 
 | `npm run test:props` | Long fast-check run of the FPMM property tests |
 | `npm run test:mutation` | Stryker mutation run plus the score check |
 | `npm run test:coverage` | Vitest with coverage |
-| `npm run test:api-contract` | API contract tests (`vitest.contract.config.mts`) |
+| `npm run test:api-contract` | Offline checks of the pinned backend snapshot against frontend schemas (`vitest.contract.config.mts`); refresh with `node scripts/sync-api-contract.mjs --backend <dir>` (CI runs this) |
 | `npm run fixtures:record` / `npm run fixtures:check` | Record or verify recorded fixtures |
 | `npm run check:api-doc` | Check `docs/api.md` against the code |
 | `npm run check:api-errors` | Check the API error code list (CI runs this) |

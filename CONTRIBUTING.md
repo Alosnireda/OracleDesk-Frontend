@@ -50,6 +50,7 @@ npm run check:docs
 npm run i18n:check       # message catalogs: ICU syntax, key parity, unused keys, typed params
 npm test
 npm run test:scripts
+npm run test:api-contract # offline: pinned backend schemas and examples vs frontend readers
 npm run build
 npm run check:origins    # no unknown third-party origins in the build
 npm run scan:secrets     # no secrets or unlisted NEXT_PUBLIC_* names in the build

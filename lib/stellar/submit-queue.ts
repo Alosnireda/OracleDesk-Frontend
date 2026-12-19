@@ -17,6 +17,8 @@ export const LEASE_SETTLE_MS = 50;
 export interface QueueRunContext {
   attempt: 0 | 1;
   signal: AbortSignal;
+  /** Set on the second run so the job can rebuild and explain the second signature. */
+  retryReason?: "stale-sequence";
 }
 
 export interface QueueJob<T> {
@@ -25,6 +27,8 @@ export interface QueueJob<T> {
   label: string;
   /** Same address + key requests within one second share the original promise. */
   dedupeKey?: string;
+  /** False for jobs carrying pre-signed XDR: a rebuild would discard its signatures. */
+  retryable?: boolean;
   run(context: QueueRunContext): Promise<T>;
 }
 
@@ -288,11 +292,12 @@ export class SubmitQueue {
 
     try {
       const result = await withBrowserLock(address, entry.controller.signal, async () => {
+        const { signal } = entry.controller;
         try {
-          return await entry.job.run({ attempt: 0, signal: entry.controller.signal });
+          return await entry.job.run({ attempt: 0, signal });
         } catch (error) {
-          if (!classifySequenceError(error)) throw error;
-          return entry.job.run({ attempt: 1, signal: entry.controller.signal });
+          if (entry.job.retryable === false || signal.aborted || !classifySequenceError(error)) throw error;
+          return entry.job.run({ attempt: 1, signal, retryReason: "stale-sequence" });
         }
       }, (waiting) => {
         if (waiting) this.lockWaiting.add(address);

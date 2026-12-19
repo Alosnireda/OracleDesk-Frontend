@@ -8,6 +8,8 @@ export type PreflightCode =
   | "MarketNotOpen"
   | "MarketClosed"
   | "MarketClosing"
+  | "NotFinal"
+  | "NothingToRedeem"
   | "InvalidAmount"
   | "InsufficientShares"
   | "InsufficientLiquidity";
@@ -44,6 +46,8 @@ const messages: Record<PreflightCode, string> = {
   MarketNotOpen: "This market is no longer open for trading.",
   MarketClosed: "This market has closed. Trading has stopped.",
   MarketClosing: "This market closes too soon for a transaction to be signed and submitted.",
+  NotFinal: "This market hasn't been resolved yet.",
+  NothingToRedeem: "You have nothing to redeem in this market.",
   InvalidAmount: "Enter an amount greater than zero.",
   InsufficientShares: "You don't have enough shares for this sale.",
   InsufficientLiquidity: "There isn't enough liquidity in this market for that amount.",
@@ -102,6 +106,20 @@ export function preflightSell(
 
   const held = outcome === "Yes" ? input.position.yes : input.position.no;
   if (held < sharesIn) return failure("InsufficientShares", messages.InsufficientShares, 13);
+  return { ok: true };
+}
+
+export function preflightRedeem(
+  input: Pick<PreflightInput, "market" | "position" | "marketNotFound" | "marketIsStale" | "positionIsStale">,
+): Preflight {
+  if (input.marketNotFound) return failure("MarketNotFound", messages.MarketNotFound, 7);
+  if (input.marketIsStale || input.market === null) return { ok: "unknown", missing: ["market"] };
+  if (input.market.status.tag === "Open") return failure("NotFinal", messages.NotFinal);
+  if (input.position.yes === 0n && input.position.no === 0n) {
+    return input.positionIsStale
+      ? { ok: "unknown", missing: ["fresh position"] }
+      : failure("NothingToRedeem", messages.NothingToRedeem);
+  }
   return { ok: true };
 }
 

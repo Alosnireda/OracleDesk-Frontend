@@ -20,6 +20,7 @@ import {
 } from "@/lib/format/money";
 import { pickRaw, sumRaw } from "@/lib/format/raw";
 import { useTreasuryValuation } from "@/lib/portfolio/useValuation";
+import { QueryState } from "@/components/ui/query-state";
 import { formatUsdc, shortAddress } from "@/lib/stellar/units";
 import { validateWatchAddress } from "@/lib/stellar/identity";
 import { useFormErrors, ErrorSummary, Field, FieldError, FormStatus } from "@/components/ui/form-errors";
@@ -203,7 +204,8 @@ export default function PortfolioPage() {
   const [reviewModel, setReviewModel] = useState<{ model: ReviewModel; changedFrom?: ReviewModel } | null>(null);
   const reviewResolver = useRef<((approved: boolean) => void) | null>(null);
   const { data: summary, isLoading: isSummaryLoading } = usePortfolio();
-  const { data: positionsData, isLoading: isPositionsLoading } = usePositions({ status });
+  const positionsQuery = usePositions({ status });
+  const { data: positionsData } = positionsQuery;
   const positions = positionsData?.positions ?? [];
   const rawTreasuryValuation = useTreasuryValuation(positions);
   const treasuryValuation = {
@@ -1145,17 +1147,25 @@ export default function PortfolioPage() {
           </div>
         </div>
         <div className="px-2 pb-2">
+          <QueryState
+            query={positionsQuery}
+            isEmpty={positions.length === 0}
+            emptyLabel="No active positions found."
+            listRoute
+            route="/portfolio"
+            skeleton={<p className="px-6 py-8 text-center text-sm text-on-surface-variant">Loading positions…</p>}
+          >
           <DataTable<PositionTableRow>
             caption={status === "OPEN" ? "Open positions" : "Resolved positions"}
             captionHidden
             columns={POSITION_COLUMNS}
             rows={positionRows}
             getRowId={positionRowId}
-            loading={isPositionsLoading}
             emptyState="No active positions found."
             rowClassName={(row) => (row.resolved ? "bg-surface-container-highest" : undefined)}
             virtualize={{ estimateSize: 68, restorationKey: "portfolio_positions" }}
           />
+          </QueryState>
         </div>
       </section>
 

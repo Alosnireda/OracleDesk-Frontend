@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useFilteredTraceFeed } from "@/lib/hooks/useFilteredTraceFeed";
 import { getTrace, type ReasoningTrace } from "@/lib/api/traces";
+import { QueryState } from "@/components/ui/query-state";
 import { FeedFilterBar } from "@/components/trace/feed-filter-bar";
 import { parseTraceFilters, serializeTraceFilters } from "@/lib/traces/feed-params";
 import type { TraceFeedFilters } from "@/lib/traces/feed-filters";
@@ -236,18 +237,21 @@ function ReasoningFeed() {
       </p>
       {/* Main Feed */}
       <div>
-        {isLoading ? (
-          <div className="space-y-6">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-64 bg-surface-container-low animate-pulse motion-reduce:animate-none rounded-lg border border-outline-variant"></div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="p-12 text-center bg-surface-container-low rounded-xl border border-error/20">
-            <Icon name="error" className="text-error text-4xl mb-4" />
-            <p>Failed to load reasoning traces.</p>
-          </div>
-        ) : traces.length > 0 ? (
+        <QueryState
+          query={{ isLoading, error, refetch: feed.refetch, isFetching: feed.isFetching }}
+          isEmpty={traces.length === 0}
+          emptyKind={serializeTraceFilters(filters) ? "filtered" : "none"}
+          onClearFilters={() => setFilters({})}
+          listRoute
+          route="/reasoning"
+          skeleton={
+            <div className="space-y-6">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-64 bg-surface-container-low animate-pulse motion-reduce:animate-none rounded-lg border border-outline-variant"></div>
+              ))}
+            </div>
+          }
+        >
           <div>
             <VirtualList<ReasoningTrace>
               items={traces}
@@ -286,11 +290,7 @@ function ReasoningFeed() {
               <p className="text-center text-on-surface-variant font-body-md py-6">End of available traces.</p>
             )}
           </div>
-        ) : (
-          <div className="p-12 text-center bg-surface-container-low rounded-xl">
-            <p>No reasoning traces available yet.</p>
-          </div>
-        )}
+        </QueryState>
       </div>
       <UnlockCart cart={cart} dailyPassPriceRaw={dailyPassPriceRaw} />
     </main>

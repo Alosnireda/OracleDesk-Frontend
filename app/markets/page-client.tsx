@@ -18,7 +18,7 @@ import { VirtualList } from "@/components/ui/virtual-list";
 import { QuestionVerificationBadge } from "@/components/question-verification-badge";
 import { SafeText } from "@/components/safe-text";
 import { bytesToHex } from "@/lib/stellar/typed-call";
-import { userMessage } from "@/lib/errors/display";
+import { QueryState } from "@/components/ui/query-state";
 import { SourceTag } from "@/components/ui/source-tag";
 import { ProbabilityBar } from "@/components/ui/probability-bar";
 import { useProvisionalPrice } from "@/lib/realtime/RealtimeProvider";
@@ -447,35 +447,24 @@ export default function MarketsPageClient() {
           category={category}
           setCategory={setCategory}
         />
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-64 bg-surface-container-low animate-pulse motion-reduce:animate-none rounded-xl border border-outline-variant"></div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="text-center py-12 bg-surface-container-low rounded-xl border border-error/20">
-            <Icon name="error" className="text-error text-4xl mb-4" />
-            <p className="text-on-surface-variant font-medium">Failed to load markets.</p>
-            <p className="text-on-surface-variant/70 text-sm mt-2">
-              {userMessage(error)}
-            </p>
-            {typeof navigator !== "undefined" && navigator.onLine === false && (
-              <p className="text-on-surface-variant text-sm mt-2">You appear to be offline. Reconnect, then retry.</p>
-            )}
-            <button 
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              className="mt-6 px-4 py-2 bg-primary text-white rounded-lg font-label-caps text-label-caps disabled:opacity-60"
-            >
-              {isFetching ? "Retrying…" : "Retry Connection"}
-            </button>
-          </div>
-        ) : marketsData.length === 0 ? (
-          <div className="text-center py-12 bg-surface-container-low rounded-xl border border-outline-variant text-on-surface-variant">
-            No markets match these filters yet.
-          </div>
-        ) : (
+        <QueryState
+          query={{ isLoading, error, refetch, isFetching }}
+          isEmpty={marketsData.length === 0}
+          emptyKind={category || status !== "ACTIVE" ? "filtered" : "none"}
+          onClearFilters={() => {
+            setStatus("ACTIVE");
+            setCategory("");
+          }}
+          listRoute
+          route="/markets"
+          skeleton={
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="h-64 bg-surface-container-low animate-pulse motion-reduce:animate-none rounded-xl border border-outline-variant"></div>
+              ))}
+            </div>
+          }
+        >
           <div>
             <VirtualList<Market>
               items={marketsData}
@@ -527,7 +516,7 @@ export default function MarketsPageClient() {
               </div>
             )}
           </div>
-        )}
+        </QueryState>
 
         <OnChainOnlyMarkets knownIds={knownIds} />
         <RealtimeProfiler id="TradingFeed"><TradingFeed /></RealtimeProfiler>

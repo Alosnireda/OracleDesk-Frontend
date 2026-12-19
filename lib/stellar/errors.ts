@@ -51,6 +51,14 @@ const FRIENDLY: Record<string, string> = {
   Unauthorized: "Your wallet isn't allowed to do this.",
 };
 
+export interface ErrorContext {
+  /** Contract the call targeted; used when diagnostic events cannot attribute the error. */
+  contract?: ContractName;
+  simulation?: { error?: string; events?: readonly unknown[] };
+  errorResult?: unknown;
+  deployedSpecFingerprint?: string;
+}
+
 export interface DescribedError {
   kind: DescribedErrorKind;
   errorCode?: ErrorCode;
@@ -60,6 +68,13 @@ export interface DescribedError {
   /** Contract error name, e.g. "SlippageExceeded", or tx result code when known. */
   code?: string;
   contractErrorNumber?: number;
+  /** Contract the error was attributed to, when known. */
+  contract?: ErrorContract;
+}
+
+export interface TxDescribedError extends DescribedError {
+  submission?: "try-again-later" | "duplicate" | "rejected-by-network" | "failed-on-chain" | "not-found-after-timeout";
+  resultCode?: string; // e.g. "txBadSeq", "txInsufficientFee", "txFailed"
 }
 
 function textOf(err: unknown): string {
@@ -690,10 +705,29 @@ export function toReportFields(err: unknown): ReportFields {
   return {};
 }
 
-export function classifySequenceError(error: unknown): boolean {
-  if (/tx_bad_seq|txBadSeq|bad sequence/i.test(textOf(error))) return true;
-  if (!error || typeof error !== "object") return false;
-  const response = error as { errorResult?: { result(): { switch(): { name: string } } }; sendTransactionResponse?: unknown };
-  if (response.sendTransactionResponse) return classifySequenceError(response.sendTransactionResponse);
-  try { return response.errorResult?.result().switch().name === "txBadSeq"; } catch { return false; }
+/**
+ * True when a write was rejected before reaching a ledger because its sequence
+ * number is stale, so rebuilding and re-signing it can succeed. Structural, so
+ * it works in every locale; the text match is only for raw SDK and RPC errors.
+ * `depth` bounds the walk over wrapped errors (and any cycle among them).
+ */
+export function classifySequenceError(error: unknown, depth = 0): boolean {
+  if (depth > 3 || error == null) return false;
+  if (error instanceof UserFacingError) {
+    const { kind, code, resultCode, submission } = error.described as TxDescribedError;
+    // A transaction that was included and failed is not resubmittable.
+    if (submission !== undefined && submission !== "rejected-by-network") return false;
+    if (kind === "stale-sequence" || code === "txBadSeq" || resultCode === "txBadSeq") return true;
+    return classifySequenceError(error.original, depth + 1);
+  }
+  if (typeof error === "object") {
+    const response = error as { errorResult?: { result(): { switch(): { name: string } } }; sendTransactionResponse?: unknown };
+    try {
+      if (response.errorResult?.result().switch().name === "txBadSeq") return true;
+    } catch {
+      // Malformed result XDR: fall through to the other shapes.
+    }
+    if (response.sendTransactionResponse) return classifySequenceError(response.sendTransactionResponse, depth + 1);
+  }
+  return /tx_bad_seq|txBadSeq|bad sequence/i.test(textOf(error));
 }

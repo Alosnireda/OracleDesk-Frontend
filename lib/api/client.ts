@@ -132,6 +132,7 @@ export interface ApiErrorPayload {
   code: string;
   message: string;
   details?: unknown;
+  requestId?: string;
 }
 
 export class ApiError extends Error {
@@ -143,6 +144,8 @@ export class ApiError extends Error {
   readonly errorCode: ApiCode;
   readonly serverMessage: string;
   readonly headers?: Headers;
+  /** Server (or client-generated) request id, quoted to support. */
+  readonly requestId?: string;
 
   constructor(
     errorOrStatus: ApiErrorPayload | number,
@@ -156,6 +159,7 @@ export class ApiError extends Error {
     let payloadStatus: number;
     let payloadDetails: unknown;
     let retryAfterSeconds: number | undefined;
+    let requestId: string | undefined;
 
     if (typeof errorOrStatus === "number") {
       payloadStatus = errorOrStatus;
@@ -168,6 +172,8 @@ export class ApiError extends Error {
       payloadDetails = errorOrStatus.details;
       payloadStatus = Number(statusOrCode ?? 0);
       retryAfterSeconds = typeof retryAfterOrMessage === "number" ? retryAfterOrMessage : undefined;
+      // The envelope's id is the server's own; `detailsArg` may be the client-generated one.
+      requestId = errorOrStatus.requestId ?? (typeof detailsArg === "string" ? detailsArg : undefined);
     }
 
     const isKnown = (API_ERROR_CODES as readonly string[]).includes(payloadCode);
@@ -189,6 +195,7 @@ export class ApiError extends Error {
     this.errorCode = errorCode;
     this.serverMessage = payloadMessage;
     this.headers = headersArg;
+    this.requestId = requestId;
   }
 }
 

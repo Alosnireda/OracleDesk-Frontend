@@ -7,7 +7,8 @@ import type { Market, Position } from "./generated/market-core";
 import { classifyMarketCoreKey } from "./market-core-keys";
 import type { ExpiryEffect } from "./resolution-deadline";
 import { dataKeyName } from "./ledger-keys";
-import { isMarket, isPosition, readUdt, settlementOf } from "./ledger-entries";
+import { isMarket, isPosition, readUdt } from "./ledger-entries";
+import { settlementOf } from "./lp";
 
 type AuxEffect = {
   kind: "contract-aux";

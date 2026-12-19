@@ -22,7 +22,7 @@ vi.mock("@/lib/hooks/useViewedAddress", () => ({ useViewedAddress: () => ({ isWa
 vi.mock("@/lib/stellar/tx-tracker", () => ({ useTxTracker: () => ({ track: mocks.track }) }));
 vi.mock("@/lib/stellar/integrity-monitor", () => ({
   useIntegrityMonitor: () => ({ status: "ok", results: null }),
-  integrityMonitor: { ensureFresh: async () => ({ status: "ok" }) },
+  integrityMonitor: { snapshot: () => ({ status: "ok", results: null }), ensureFresh: async () => ({ status: "ok" }) },
 }));
 const fixture = vi.hoisted(() => ({ spec: undefined as Client["spec"] | undefined }));
 vi.mock("@/lib/stellar/clients", () => ({

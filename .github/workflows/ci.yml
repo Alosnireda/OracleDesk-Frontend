@@ -81,6 +81,8 @@ jobs:
         run: npm run i18n:check
       - run: npm test
       - run: npm run test:scripts
+      - name: Backend response shapes match the frontend (offline)
+        run: npm run test:api-contract
       - run: npm run build
         env:
           # Production builds require an explicit API URL (no remote fallback).

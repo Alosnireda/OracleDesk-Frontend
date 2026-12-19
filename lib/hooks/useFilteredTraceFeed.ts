@@ -64,5 +64,7 @@ export function useFilteredTraceFeed(filters: TraceFeedFilters, heldMarketIds: R
     isFetchingNextPage,
     hasNextPage: Boolean(hasNextPage),
     error: query.error,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
   };
 }

@@ -31,12 +31,12 @@ export function positionLedgerKey(marketId: bigint, holder: string): xdr.LedgerK
   return contractDataKey({ tag: "Position", values: [marketId, holder] });
 }
 
-function readUdt<T>(name: "Market" | "Position", val: xdr.ScVal): T {
+export function readUdt<T>(name: "Market" | "Position", val: xdr.ScVal): T {
   const type = xdr.ScSpecTypeDef.scSpecTypeUdt(new xdr.ScSpecTypeUdt({ name }));
   return marketCore().spec.scValToNative<T>(val, type);
 }
 
-function isMarket(value: unknown): value is Market {
+export function isMarket(value: unknown): value is Market {
   if (!value || typeof value !== "object") return false;
   const market = value as Partial<Market>;
   return (
@@ -50,7 +50,7 @@ function isMarket(value: unknown): value is Market {
   );
 }
 
-function isPosition(value: unknown): value is Position {
+export function isPosition(value: unknown): value is Position {
   if (!value || typeof value !== "object") return false;
   const position = value as Partial<Position>;
   return typeof position.yes === "bigint" && typeof position.no === "bigint";

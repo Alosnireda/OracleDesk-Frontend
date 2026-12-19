@@ -106,11 +106,13 @@ function renderTxPhase(phase: TxPhase): string | null {
     case "simulating":
       return "Simulating transaction…";
     case "awaiting-signature":
-      return "Waiting for your wallet…";
+      return phase.retry ? "Your account sequence changed; sign the rebuilt transaction." : "Waiting for your wallet…";
     case "submitting":
       return "Sending to the network…";
     case "pending":
       return "Waiting for a ledger…";
+    case "stuck":
+      return "Still waiting for a ledger…";
     case "confirmed":
       return "Transaction confirmed.";
     case "failed":
