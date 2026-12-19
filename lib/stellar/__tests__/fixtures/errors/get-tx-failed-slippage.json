@@ -1,0 +1,20 @@
+{
+  "id": "get/market-core/slippage",
+  "source": "get-failed",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "resultXdr": "AAAAAAAAAGT/////AAAAAQAAAAAAAAAY/////gAAAAA=",
+  "resultMetaXdr": "AAAAAwAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAbjGHtn2Y4A6EY80pCLNJlpWcFaHcca207NjTB9O+TcoAAAAAgAAAAAAAAABAAAADwAAAAVlcnJvcgAAAAAAAAIAAAAAAAAADA==",
+  "diagnosticEventsXdr": [
+    "AAAAAAAAAAAAAAABuMYe2fZjgDoRjzSkIs0mWlZwVodxxrbTs2NMH075NygAAAACAAAAAAAAAAEAAAAPAAAABWVycm9yAAAAAAAAAgAAAAAAAAAM"
+  ],
+  "context": {
+    "contract": "marketCore"
+  },
+  "expect": {
+    "kind": "contract",
+    "code": "SlippageExceeded",
+    "contract": "marketCore"
+  }
+}

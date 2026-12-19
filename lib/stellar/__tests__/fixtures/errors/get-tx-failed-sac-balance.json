@@ -1,0 +1,20 @@
+{
+  "id": "get/usdc/balance",
+  "source": "get-failed",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "resultXdr": "AAAAAAAAAGT/////AAAAAQAAAAAAAAAY/////gAAAAA=",
+  "resultMetaXdr": "AAAAAwAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAATVoQTxx4CWeFvXbwIloWaNfV5geBz2aqLXD3YZud8jIAAAAAgAAAAAAAAABAAAADwAAAAVlcnJvcgAAAAAAAAIAAAAAAAAACg==",
+  "diagnosticEventsXdr": [
+    "AAAAAAAAAAAAAAABNWhBPHHgJZ4W9dvAiWhZo19XmB4HPZqotcPdhm53yMgAAAACAAAAAAAAAAEAAAAPAAAABWVycm9yAAAAAAAAAgAAAAAAAAAK"
+  ],
+  "context": {
+    "contract": "marketCore"
+  },
+  "expect": {
+    "kind": "insufficient-balance",
+    "code": "USDCInsufficientBalance",
+    "contract": "usdc"
+  }
+}

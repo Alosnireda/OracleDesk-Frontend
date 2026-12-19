@@ -1,0 +1,25 @@
+{
+  "id": "sim/usdc/balance",
+  "source": "simulation",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "error": {
+    "name": "Error",
+    "message": "HostError: Error(Contract, #10)"
+  },
+  "context": {
+    "contract": "usdc"
+  },
+  "events": [
+    {
+      "contract": "usdc",
+      "code": 10
+    }
+  ],
+  "expect": {
+    "kind": "insufficient-balance",
+    "code": "USDCInsufficientBalance",
+    "contract": "usdc"
+  }
+}

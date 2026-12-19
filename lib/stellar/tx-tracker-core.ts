@@ -1,5 +1,6 @@
 import type { rpc } from "@stellar/stellar-sdk";
-import { describeError, type ContractName } from "./errors";
+import type { ErrorContract } from "./errors";
+import { describeFailedTransaction } from "./tx-failure";
 
 const TRACKED_KINDS = [
   "buy", "sell", "redeem", "usdc-transfer", "lp-claim-fees", "lp-transfer",
@@ -25,7 +26,7 @@ export interface TrackedTx {
   ledger?: number;
   maxTime?: number;
   mayNotHaveBeenSent?: boolean;
-  error?: { kind: string; message: string; code?: string };
+  error?: { kind: string; message: string; code?: string; resultCode?: string; opResultCode?: string };
   followUp?: { type: "unlock-daily-pass"; traceId: string; amountRaw: string };
 }
 
@@ -300,7 +301,7 @@ export function mergeRecords(existing: TrackedTx[], incoming: TrackedTx[]): Trac
 export function evaluateTxStatus(
   record: TrackedTx,
   res: rpc.Api.GetTransactionResponse,
-  contract: ContractName = "marketCore",
+  contract: ErrorContract = record.kind === "usdc-transfer" ? "usdc" : "marketCore",
 ): TrackedTx {
   if (res.status === "SUCCESS") {
     return {
@@ -311,12 +312,11 @@ export function evaluateTxStatus(
   }
 
   if (res.status === "FAILED") {
-    const fullErr = `${res.resultXdr ? String(res.resultXdr) : ""} ${res.resultMetaXdr ? String(res.resultMetaXdr) : ""}`;
-    const described = describeError(fullErr || "Transaction failed", contract);
+    const { kind, message, code, resultCode, opResultCode } = describeFailedTransaction(res, { contract });
     return {
       ...record,
       state: "failed",
-      error: { kind: described.kind, message: described.message, code: described.code },
+      error: { kind, message, code, resultCode, opResultCode },
     };
   }
 

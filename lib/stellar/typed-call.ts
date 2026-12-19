@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- SDK assembled transactions are invariant; these boundary helpers preserve the exact binding return type. */
 import { Ok, Err } from "@stellar/stellar-sdk/contract";
 import type { AssembledTransaction, Result } from "@stellar/stellar-sdk/contract";
-import type { ContractName } from "./errors";
+import type { ErrorContract } from "./errors";
 import { describeError, UserFacingError } from "./errors";
 import type { marketCore, reasoningRegistry } from "./clients";
 import { assertRpcNetwork, rpcNetworkEpoch } from "./rpc-network-guard";
@@ -39,7 +39,7 @@ export type Value<C, K extends keyof C> = MethodValue<C[K]>;
  */
 export function read<Tx extends AssembledTransaction<any>>(
   tx: Tx,
-  contract: ContractName = "marketCore",
+  contract: ErrorContract = "marketCore",
 ): Unwrapped<TxValue<Tx>> {
   const sim = tx.simulation as { error?: string; events?: unknown[] } | undefined;
   let raw: unknown;
@@ -73,7 +73,7 @@ export function read<Tx extends AssembledTransaction<any>>(
  */
 export async function submit<Tx extends AssembledTransaction<any>>(
   tx: Tx,
-  contract: ContractName = "marketCore",
+  contract: ErrorContract = "marketCore",
 ): Promise<{ value: Unwrapped<TxValue<Tx>>; txHash: string | null; ledger: number | null }> {
   // Surface simulation failures before asking the wallet to sign.
   read(tx, contract);
@@ -116,7 +116,7 @@ export async function submit<Tx extends AssembledTransaction<any>>(
  */
 export const simulated = read;
 
-export function simulatedWithLedger<Tx extends AssembledTransaction<any>>(tx: Tx, contract: ContractName = "marketCore") {
+export function simulatedWithLedger<Tx extends AssembledTransaction<any>>(tx: Tx, contract: ErrorContract = "marketCore") {
   const value = read(tx, contract);
   const ledger = tx.simulation?.latestLedger;
   if (!Number.isSafeInteger(ledger) || !ledger || ledger < 0) throw new Error("RPC returned a read without its ledger");

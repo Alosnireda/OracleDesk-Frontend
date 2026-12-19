@@ -22,6 +22,24 @@ case with the exact `describeError` expectation.
 decoder is exercised against the RPC shape rather than a hand-written object.
 `errorResultCode` is turned into an `xdr.TransactionResult` arm.
 
+## Failed `getTransaction` fixtures
+
+`get-tx-failed-*.json` files hold what RPC returns for a transaction that reached
+a ledger and failed. They are decoded with `describeFailedTransaction`:
+
+```json
+{
+  "id": "get/market-core/slippage",
+  "source": "get-failed",
+  "capturedWith": { "sdk": "16.4.1" },
+  "resultXdr": "<base64 TransactionResult>",
+  "resultMetaXdr": "<base64 TransactionMeta>",
+  "diagnosticEventsXdr": ["<base64 DiagnosticEvent>"],
+  "context": { "contract": "marketCore" },
+  "expect": { "kind": "contract", "code": "SlippageExceeded", "contract": "marketCore" }
+}
+```
+
 ## Capture procedure
 
 These cases encode the shapes the SDK, RPC and wallet kit throw

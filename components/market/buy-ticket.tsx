@@ -108,13 +108,15 @@ function renderTxPhase(phase: TxPhase): string | null {
     case "awaiting-signature":
       return phase.retry ? "Your account sequence changed; sign the rebuilt transaction." : "Waiting for your wallet…";
     case "submitting":
-      return "Sending to the network…";
+      return phase.retrying ? "Network busy, retrying…" : "Sending to the network…";
     case "pending":
       return "Waiting for a ledger…";
     case "stuck":
       return "Still waiting for a ledger…";
     case "confirmed":
       return "Transaction confirmed.";
+    case "confirmed-undecoded":
+      return "Transaction confirmed. Refresh your balance.";
     case "failed":
       return userMessage(phase.error);
     case "expired":

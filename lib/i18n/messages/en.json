@@ -14,6 +14,7 @@
                                 "disconnected":  "Your wallet has no signer for this account. Reconnect it and try again.",
                                 "network":  "Couldn\u0027t reach the Stellar network. Check your connection and try again.",
                                 "submission":  "Transaction was rejected by the network. Please try again.",
+                                "submission-exhausted":  "The network stayed busy until this transaction\u0027s window closed. It was not accepted; you can safely sign again.",
                                 "expired":  "This transaction expired before it was submitted. Prepare it again with a fresh quote.",
                                 "archived":  "The transaction simulation is stale (archived entries or changed footprint). Prepare it again with a fresh quote.",
                                 "bad-auth":  "This account needs more signatures to meet its threshold. Collect the remaining signatures before submitting.",
@@ -247,6 +248,21 @@
                                                      "DeadlineNotReached":  "The resolution grace period has not elapsed yet.",
                                                      "ResolutionAvailable":  "A quorum resolution proposal is already available to finalize."
                                                  },
+                                    "usdc":  {
+                                        "InternalError":  "The USDC token contract hit an internal error.",
+                                        "OperationNotSupportedError":  "The USDC token doesn\u0027t support this operation.",
+                                        "AlreadyInitializedError":  "The USDC token contract is already set up.",
+                                        "UnauthorizedError":  "Your account isn\u0027t allowed to do this with USDC.",
+                                        "AuthenticationError":  "The USDC transfer wasn\u0027t properly authorized. Sign it again.",
+                                        "AccountMissingError":  "A Stellar account in this transfer doesn\u0027t exist yet. It needs to be funded with XLM first.",
+                                        "AccountIsNotClassic":  "This operation needs a regular Stellar account.",
+                                        "NegativeAmountError":  "Amounts can\u0027t be negative.",
+                                        "AllowanceError":  "The USDC spending allowance is too low or has expired.",
+                                        "BalanceError":  "You don\u0027t have enough USDC for this.",
+                                        "BalanceDeauthorizedError":  "Your USDC balance is frozen by the issuer, so it cannot be sent.",
+                                        "OverflowError":  "That amount is too large.",
+                                        "TrustlineMissingError":  "A USDC trustline is missing. Add the USDC asset to the account first."
+                                    },
                                     "reasoningRegistry":  {
                                                               "UnknownMarket":  "The contract reported unknown market.",
                                                               "MarketRequired":  "The contract reported market required.",

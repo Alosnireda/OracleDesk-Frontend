@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAC_ERRORS } from "@/lib/errors/sac-errors";
 import fc from "fast-check";
 import { StrKey, xdr } from "@stellar/stellar-sdk";
 import { CONTRACTS } from "../config";
@@ -87,14 +88,10 @@ describe("describeError fuzz", () => {
           contract: "marketCore",
           simulation: { events: [event("usdc", code)] },
         });
-        if (code === 10) expect(described.kind).toBe("insufficient-balance");
-        else if (code === 13) expect(described.kind).toBe("no-trustline");
-        else {
-          expect(described.kind).toBe("contract");
-          expect(described.contract).toBe("usdc");
-          expect(described.code).not.toBe("InsufficientShares");
-          expect(described.code).not.toBe("SlippageExceeded");
-        }
+        expect(described.kind).toBe(SAC_ERRORS[code]?.kind ?? "contract");
+        expect(described.contract).toBe("usdc");
+        expect(described.code).not.toBe("InsufficientShares");
+        expect(described.code).not.toBe("SlippageExceeded");
       }),
       { numRuns: 50 },
     );

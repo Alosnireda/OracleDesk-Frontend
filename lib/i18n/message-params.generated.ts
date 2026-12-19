@@ -321,6 +321,19 @@ export interface MessageParamTypes {
   "errors.contract.treasury.YieldCapExceeded": undefined;
   "errors.contract.treasury.YieldDisabled": undefined;
   "errors.contract.treasury.YieldWithdrawFailed": undefined;
+  "errors.contract.usdc.AccountIsNotClassic": undefined;
+  "errors.contract.usdc.AccountMissingError": undefined;
+  "errors.contract.usdc.AllowanceError": undefined;
+  "errors.contract.usdc.AlreadyInitializedError": undefined;
+  "errors.contract.usdc.AuthenticationError": undefined;
+  "errors.contract.usdc.BalanceDeauthorizedError": undefined;
+  "errors.contract.usdc.BalanceError": undefined;
+  "errors.contract.usdc.InternalError": undefined;
+  "errors.contract.usdc.NegativeAmountError": undefined;
+  "errors.contract.usdc.OperationNotSupportedError": undefined;
+  "errors.contract.usdc.OverflowError": undefined;
+  "errors.contract.usdc.TrustlineMissingError": undefined;
+  "errors.contract.usdc.UnauthorizedError": undefined;
   "errors.kind.account-not-found": undefined;
   "errors.kind.archived": undefined;
   "errors.kind.bad-auth": undefined;
@@ -335,6 +348,7 @@ export interface MessageParamTypes {
   "errors.kind.rejected": undefined;
   "errors.kind.stale-sequence": undefined;
   "errors.kind.submission": undefined;
+  "errors.kind.submission-exhausted": undefined;
   "errors.kind.unknown": undefined;
   "errors.kind.watch-only": undefined;
   "errors.kind.wrong-network": { network: string | number };

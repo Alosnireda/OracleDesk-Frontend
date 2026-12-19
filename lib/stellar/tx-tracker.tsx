@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useWalletAddress } from "@/lib/contexts/WalletContext";
 import { NETWORK_PASSPHRASE } from "./config";
 import { rpcServer } from "./clients";
+import { monitoringDetached } from "./tx-lifecycle";
 import {
   TX_POLL_INTERVAL_MS,
   evaluateTxStatus,
@@ -26,6 +27,8 @@ export interface TrackerApi {
   track: (tx: Omit<TrackedTx, "state" | "submittedAt">) => void;
   list: TrackedTx[];
   dismiss: (hash: string) => void;
+  /** Resolves when the record for `hash` is confirmed, failed or expired; rejects if it isn't tracked. */
+  waitFor: (hash: string, signal?: AbortSignal) => Promise<TrackedTx>;
 }
 
 const TxTrackerContext = createContext<TrackerApi | null>(null);
@@ -305,7 +308,41 @@ export function TransactionTrackerProvider({ children }: { children: React.React
     [updateRecords],
   );
 
+  // Each waiter is O(n) in tracked records per change; there is at most one per unmounted write.
+  const waitersRef = useRef(new Set<(list: TrackedTx[]) => void>());
+  useEffect(() => {
+    for (const check of waitersRef.current) check(records);
+  }, [records]);
+
+  const waitFor = useCallback(
+    (hash: string, signal?: AbortSignal) =>
+      new Promise<TrackedTx>((resolve, reject) => {
+        const lower = hash.toLowerCase();
+        const finish = () => {
+          waitersRef.current.delete(check);
+          signal?.removeEventListener("abort", onAbort);
+        };
+        const onAbort = () => {
+          finish();
+          reject(monitoringDetached());
+        };
+        const check = (list: TrackedTx[]) => {
+          const record = list.find((r) => r.hash.toLowerCase() === lower);
+          if (record?.state === "pending") return;
+          finish();
+          if (record) resolve(record);
+          else reject(monitoringDetached());
+        };
+        if (signal?.aborted) return onAbort();
+        signal?.addEventListener("abort", onAbort);
+        waitersRef.current.add(check);
+        check(recordsRef.current);
+      }),
+    [],
+  );
+
   const value: TrackerApi = {
+    waitFor,
     track,
     list: records,
     dismiss,

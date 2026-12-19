@@ -1,6 +1,6 @@
 import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { recheckRpcAfterSimulation } from "@/lib/stellar/rpc-network-guard";
-import { describeError, type ContractName } from "@/lib/stellar/errors";
+import { describeError, type ErrorContract } from "@/lib/stellar/errors";
 import { DEBUG_ENABLED } from "@/lib/diagnostics/flags";
 import { recordSimulation } from "@/lib/diagnostics/events";
 import { currentRpcUrl, rpcPool } from "@/lib/stellar/clients";
@@ -11,7 +11,7 @@ import { isRateLimitError } from "@/lib/stellar/rpc-scheduler";
  * records latency, success and the simulated ledger into the RPC pool (and
  * the debug ring buffer when enabled). Recording never throws into the caller.
  */
-export async function measured<Tx extends AssembledTransaction<unknown>>(method: string, build: () => Promise<Tx>, contract: ContractName | "usdc" = "marketCore"): Promise<Tx> {
+export async function measured<Tx extends AssembledTransaction<unknown>>(method: string, build: () => Promise<Tx>, contract: ErrorContract = "marketCore"): Promise<Tx> {
   const url = currentRpcUrl();
   const t0 = Date.now();
   try {
@@ -35,7 +35,7 @@ export async function measured<Tx extends AssembledTransaction<unknown>>(method:
   }
 }
 
-export function simRecord(contract: ContractName | "usdc", method: string, tx: AssembledTransaction<unknown>) {
+export function simRecord(contract: ErrorContract, method: string, tx: AssembledTransaction<unknown>) {
   const sim = tx.simulation as
     | { latestLedger?: number; minResourceFee?: string; error?: string; transactionData?: { build?: () => { resources(): { footprint(): { readOnly(): unknown[]; readWrite(): unknown[] } } } } }
     | undefined;

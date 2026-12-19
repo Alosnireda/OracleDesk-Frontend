@@ -1,0 +1,25 @@
+{
+  "id": "sim/usdc/trustline",
+  "source": "simulation",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "error": {
+    "name": "Error",
+    "message": "HostError: Error(Contract, #13)"
+  },
+  "context": {
+    "contract": "usdc"
+  },
+  "events": [
+    {
+      "contract": "usdc",
+      "code": 13
+    }
+  ],
+  "expect": {
+    "kind": "no-trustline",
+    "code": "USDCNoTrustline",
+    "contract": "usdc"
+  }
+}

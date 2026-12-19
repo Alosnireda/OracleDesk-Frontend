@@ -15,8 +15,8 @@
     }
   ],
   "expect": {
-    "kind": "contract",
-    "code": "USDCError5",
+    "kind": "bad-auth",
+    "code": "USDCAuthenticationError",
     "contract": "usdc"
   }
 }

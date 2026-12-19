@@ -288,7 +288,7 @@ Every state-changing write (`useBuy`, `useSell`, `useRedeem`, `useUsdcTransfer`)
 
 1. **Fee Preview & Simulation**: Before signing, `usePrepareBuy` and `usePrepareUsdcTransfer` simulate the transaction. `lib/stellar/fees.ts` calculates `feeBreakdown` (inclusion fee, resource fee, and Soroban resource footprint) and computes `spendableXlm` from the account ledger entry following CAP-33 rules (`minBalance = (2 + numSubEntries + numSponsoring - numSponsored) * baseReserve`). If spendable XLM is below the estimated total fee, the UI disables submission with an exact deficit warning.
 2. **Observable Lifecycle Phases**: `useTxRunner` drives the transaction through typed phases:
-   - `building` → `simulating` → `awaiting-signature` → `submitting` (hash available) → `pending` (polling with backoff) → `confirmed` | `failed` | `expired`.
+   - `building` → `simulating` → `awaiting-signature` → `submitting` (hash available) → `pending` (polling with backoff) → `confirmed` | `confirmed-undecoded` | `failed` | `expired`.
    - Expiration is determined from `latestLedgerCloseTime` reported by Stellar RPC, not the browser clock.
    - Statuses and errors (`PENDING`, `DUPLICATE`, `TRY_AGAIN_LATER`, `ERROR`, `txBadSeq`, `op_low_reserve`, etc.) are mapped cleanly to `TxDescribedError`.
    - Buys and sells share one submit path (`submitTrade` in `lib/hooks/useStellar.ts`), so both are tracked, show the signing deadline and can be superseded with `cancelSigning`. Before submission the wallet network epoch and the RPC network epoch are both re-checked.
@@ -298,6 +298,20 @@ Every state-changing write (`useBuy`, `useSell`, `useRedeem`, `useUsdcTransfer`)
    - Polling across multiple browser tabs is coordinated with `BroadcastChannel("oracledesk-tx")` to ensure only one tab polls the RPC server.
    - Upon confirmation, `tradeInvalidationKeys` performs React Query cache invalidations across market, positions, and balance queries even if the initiating component unmounted.
    - The `<TxToastContainer />` component (`components/ui/tx-toast.tsx`) renders accessible toasts announcing state transitions and supports resuming premium daily pass activation follow-ups.
+
+### Busy network
+
+When `sendTransaction` answers `TRY_AGAIN_LATER`, `sendWithRetry` (`lib/stellar/resubmit.ts`) resends the identical signed envelope with 1, 2, 3, then 5 s backoff; the phase is `submitting` with `retrying`. It stops 5 s of ledger time before `maxTime` (inner `maxTime` for fee bumps), or after 30 s for envelopes without one, and stops at once if the ledger clock can't be read. `DUPLICATE` is treated as accepted. Exhaustion is `TRY_AGAIN_LATER_EXHAUSTED`: nothing was accepted, so signing again is safe. The lifecycle, multisig and trustline paths all use it.
+
+### Confirmation polling
+
+Polling always terminates: on a terminal status, on ledger time passing `maxTime` (`expired`), after `TX_POLL_MAX_MS` on the wall clock (`CONFIRMATION_UNKNOWN`, since the transaction may still land), or on `abort()`. A read hanging over 10 s counts as an error. After `TX_POLL_FAILOVER_AFTER` consecutive errors, reads move to a healthy endpoint other than the pinned one; submission never moves. A `NOT_FOUND` from a node behind the highest ledger seen never proves expiry. A wrong-network error ends polling at once.
+
+When the owning component unmounts, `handoff()` stops lifecycle polling and the run settles from the tracker (`waitFor`), with `value` undefined. A run that hasn't submitted rejects with `MONITORING_DETACHED`.
+
+### Failures on chain
+
+`describeFailedTransaction` (`lib/stellar/tx-failure.ts`) reads the typed result (unwrapping fee bumps), operation codes and events from `getTransaction`. Token failures are attributed by the event's contract id and described with the SAC table in `lib/errors/sac-errors.ts`.
 
 ## Reading contract results
 

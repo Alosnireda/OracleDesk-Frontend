@@ -1,0 +1,16 @@
+{
+  "id": "get/classic/trustline-reserve",
+  "source": "get-failed",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "resultXdr": "AAAAAAAAAGT/////AAAAAQAAAAAAAAAG/////AAAAAA=",
+  "resultMetaXdr": "AAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "diagnosticEventsXdr": [],
+  "context": {
+    "contract": "marketCore"
+  },
+  "expect": {
+    "kind": "insufficient-xlm"
+  }
+}

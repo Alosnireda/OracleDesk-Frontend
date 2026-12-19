@@ -18,6 +18,7 @@ export const DESCRIBED_ERROR_KINDS = [
   "disconnected",
   "network",
   "submission",
+  "submission-exhausted",
   "expired",
   "archived",
   "bad-auth",
@@ -27,7 +28,7 @@ export const DESCRIBED_ERROR_KINDS = [
 
 export type DescribedErrorKind = (typeof DESCRIBED_ERROR_KINDS)[number];
 export type KindCode = `kind.${DescribedErrorKind}`;
-export type ContractCode = `contract.${ContractName}.${string}`;
+export type ContractCode = `contract.${ContractName | "usdc"}.${string}`;
 export type ApiCode = `api.${ApiErrorCode}`;
 
 export const API_ERROR_CODES = [

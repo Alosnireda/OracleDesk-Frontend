@@ -7,6 +7,7 @@ import {
   contractCodes,
 } from "../codes";
 import { messageFor } from "../messages";
+import { SAC_ERRORS } from "../sac-errors";
 
 describe("Error Catalog Coverage", () => {
   it("every binding Errors entry in all four generated tables has a catalog message", () => {
@@ -69,7 +70,8 @@ describe("Error Catalog Coverage", () => {
     expect(orphanKinds, `Orphan error kinds in catalog: ${orphanKinds.join(", ")}`).toEqual([]);
 
     // Contracts
-    const expectedContracts = new Set<string>(Object.keys(CONTRACT_TABLES));
+    // "usdc" has no binding table; its names come from SAC_ERRORS.
+    const expectedContracts = new Set<string>([...Object.keys(CONTRACT_TABLES), "usdc"]);
     const catalogContracts = Object.keys(enCatalog.errors.contract);
     const orphanContracts = catalogContracts.filter((c) => !expectedContracts.has(c));
     expect(orphanContracts, `Orphan contracts in catalog: ${orphanContracts.join(", ")}`).toEqual([]);
@@ -92,6 +94,11 @@ describe("Error Catalog Coverage", () => {
     const catalogApiCodes = Object.keys(enCatalog.errors.api);
     const orphanApiCodes = catalogApiCodes.filter((c) => !expectedApiCodes.has(c));
     expect(orphanApiCodes, `Orphan API error codes in catalog: ${orphanApiCodes.join(", ")}`).toEqual([]);
+  });
+
+  it("every SAC error has a catalog message", () => {
+    const catalogNames = Object.keys(enCatalog.errors.contract.usdc).sort();
+    expect(catalogNames).toEqual(Object.values(SAC_ERRORS).map((e) => e.name).sort());
   });
 
   it("interpolates ICU plural and single parameters correctly", () => {

@@ -1,0 +1,25 @@
+{
+  "id": "sim/usdc/deauthorized",
+  "source": "simulation",
+  "capturedWith": {
+    "sdk": "16.4.1"
+  },
+  "error": {
+    "name": "Error",
+    "message": "HostError: Error(Contract, #11)"
+  },
+  "context": {
+    "contract": "usdc"
+  },
+  "events": [
+    {
+      "contract": "usdc",
+      "code": 11
+    }
+  ],
+  "expect": {
+    "kind": "contract",
+    "code": "USDCBalanceDeauthorizedError",
+    "contract": "usdc"
+  }
+}

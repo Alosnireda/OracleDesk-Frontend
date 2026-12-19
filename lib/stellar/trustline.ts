@@ -11,6 +11,8 @@ import { accountReserve, additionalReserveFor, readBaseReserve } from "./reserve
 import { CONTRACTS, NETWORK_PASSPHRASE } from "./config";
 import type { Signer } from "./clients";
 import { describeError, UserFacingError } from "./errors";
+import { RESUBMIT_EXHAUSTED, sendWithRetry } from "./resubmit";
+import { describeFailedTransaction } from "./tx-failure";
 
 export type TrustlineState =
   | { kind: "native" }
@@ -108,11 +110,8 @@ export async function submitAndPoll(
   opts: { timeoutMs?: number } = {},
 ): Promise<{ hash: string }> {
   const tx = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
-  let response = await rpcServer().sendTransaction(tx);
-  if (response.status === "TRY_AGAIN_LATER") {
-    await wait(2_000);
-    response = await rpcServer().sendTransaction(tx);
-  }
+  const response = await sendWithRetry(rpcServer(), tx);
+  if (response.status === "TRY_AGAIN_LATER") throw new UserFacingError(RESUBMIT_EXHAUSTED, response);
   if (response.status === "ERROR") {
     const described = describeError(response.errorResult ?? "Transaction submission failed");
     throw new UserFacingError(described, response.errorResult);
@@ -128,7 +127,7 @@ export async function submitAndPoll(
     const result = await rpcServer().getTransaction(response.hash);
     if (result.status === "SUCCESS") return { hash: response.hash };
     if (result.status === "FAILED") {
-      throw new UserFacingError(describeError(result.resultXdr.toXDR("base64")), result.resultXdr);
+      throw new UserFacingError(describeFailedTransaction(result), result);
     }
     delay = Math.min(delay * 2, 4_000);
   }

@@ -4,12 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { StrKey, xdr } from "@stellar/stellar-sdk";
 import { CONTRACTS } from "../config";
+import { describeFailedTransaction } from "../tx-failure";
 import {
   contractErrorFromEvents,
   contractNameFor,
   describeError,
-  type ContractName,
   type DescribedError,
+  type ErrorContract,
   type ErrorContext,
 } from "../errors";
 
@@ -20,7 +21,7 @@ interface ErrorFixture {
   source: "simulation" | "send" | "wallet" | "backend" | "sdk";
   capturedWith: { sdk: string; kit?: string; wallet?: string };
   error: { name: string; message: string; code?: string };
-  context?: { contract?: ContractName };
+  context?: { contract?: ErrorContract };
   events?: Array<{ contract: keyof typeof CONTRACTS; code: number }>;
   errorResultCode?: string;
   expect: { kind: DescribedError["kind"]; code?: string; contract?: string };
@@ -28,7 +29,7 @@ interface ErrorFixture {
 
 function loadFixtures(): ErrorFixture[] {
   return readdirSync(DIR)
-    .filter((name) => name.endsWith(".json"))
+    .filter((name) => name.endsWith(".json") && !name.startsWith("get-tx-failed-"))
     .sort()
     .map((name) => JSON.parse(readFileSync(join(DIR, name), "utf8")) as ErrorFixture);
 }
@@ -97,6 +98,24 @@ describe("describeError fixtures", () => {
     expect(text).not.toMatch(/\bS[A-Z2-7]{55}\b/);
     expect(text).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\./);
     expect(text).not.toMatch(/"signatures"\s*:/);
+  });
+});
+
+describe("failed getTransaction fixtures", () => {
+  const names = readdirSync(DIR).filter((name) => name.startsWith("get-tx-failed-"));
+
+  it.each(names)("%s", (name) => {
+    const fixture = JSON.parse(readFileSync(join(DIR, name), "utf8"));
+    const described = describeFailedTransaction(
+      {
+        resultXdr: xdr.TransactionResult.fromXDR(fixture.resultXdr, "base64"),
+        resultMetaXdr: xdr.TransactionMeta.fromXDR(fixture.resultMetaXdr, "base64"),
+        diagnosticEventsXdr: fixture.diagnosticEventsXdr.map((e: string) => xdr.DiagnosticEvent.fromXDR(e, "base64")),
+      } as never,
+      fixture.context,
+    );
+    expect(described).toMatchObject({ ...fixture.expect, submission: "failed-on-chain" });
+    expect(described.message).not.toContain("[object Object]");
   });
 });
 

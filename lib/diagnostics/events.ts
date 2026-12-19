@@ -1,10 +1,10 @@
-import type { ContractName } from "@/lib/stellar/errors";
+import type { ErrorContract } from "@/lib/stellar/errors";
 import { redact } from "./redact";
 
 /** One simulation or submission, as recorded for the debug panel. No XDR, no secrets. */
 export interface SimRecord {
   at: number;
-  contract: ContractName | "usdc";
+  contract: ErrorContract;
   method: string;
   latestLedger?: number;
   readEntries?: number;

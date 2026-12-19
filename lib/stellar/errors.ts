@@ -3,14 +3,25 @@ import { Errors as TreasuryErrors } from "./generated/treasury";
 import { Errors as ResolverErrors } from "./generated/resolver";
 import { Errors as ReasoningRegistryErrors } from "./generated/reasoning-registry";
 import { StrKey } from "@stellar/stellar-sdk";
-import type { rpc } from "@stellar/stellar-sdk";
+import type { rpc, xdr } from "@stellar/stellar-sdk";
 import { CONTRACTS, NETWORK_LABEL } from "./config";
 import type { ErrorCode, DescribedErrorKind, ContractCode } from "@/lib/errors/codes";
 import { deployedSpecFingerprint, specErrorTable } from "./spec-errors";
 import { messageFor } from "@/lib/errors/messages";
+import { SAC_ERRORS } from "@/lib/errors/sac-errors";
 
 export type ContractName = "marketCore" | "treasury" | "resolver" | "reasoningRegistry";
-export type ErrorContract = ContractName | "usdc";
+/** "sac" is a Stellar Asset Contract other than USDC, such as an x402 payment asset. */
+export type ErrorContract = ContractName | "usdc" | "sac";
+
+export const KNOWN_SAC_IDS = new Set<string>([
+  CONTRACTS.usdc,
+  ...(process.env.NEXT_PUBLIC_X402_ALLOWED_ASSETS ?? "").split(",").map((id) => id.trim()).filter(Boolean),
+]);
+
+function isToken(contract: ErrorContract): contract is "usdc" | "sac" {
+  return contract === "usdc" || contract === "sac";
+}
 
 const TABLES: Record<ContractName, Record<number, { message: string }>> = {
   marketCore: MarketCoreErrors,
@@ -53,7 +64,7 @@ const FRIENDLY: Record<string, string> = {
 
 export interface ErrorContext {
   /** Contract the call targeted; used when diagnostic events cannot attribute the error. */
-  contract?: ContractName;
+  contract?: ErrorContract;
   simulation?: { error?: string; events?: readonly unknown[] };
   errorResult?: unknown;
   deployedSpecFingerprint?: string;
@@ -75,6 +86,7 @@ export interface DescribedError {
 export interface TxDescribedError extends DescribedError {
   submission?: "try-again-later" | "duplicate" | "rejected-by-network" | "failed-on-chain" | "not-found-after-timeout";
   resultCode?: string; // e.g. "txBadSeq", "txInsufficientFee", "txFailed"
+  opResultCode?: string; // e.g. "invokeHostFunctionTrapped", "changeTrustLowReserve"
 }
 
 function textOf(err: unknown): string {
@@ -97,9 +109,10 @@ function safeJson(v: unknown): string {
   }
 }
 
-const USDC_KINDS: Record<number, "insufficient-balance" | "no-trustline"> = {
-  10: "insufficient-balance",
-  13: "no-trustline",
+/** Code strings that predate the full SAC table; dashboards are keyed on them. */
+const USDC_CODE_ALIASES: Record<number, string> = {
+  10: "USDCInsufficientBalance",
+  13: "USDCNoTrustline",
 };
 
 /** `name` of an SDK/wallet error, without relying on `instanceof` across bundles. */
@@ -182,45 +195,52 @@ export function contractNameFor(contractId: string): ErrorContract | null {
   for (const [name, id] of Object.entries(CONTRACTS)) {
     if (id === contractId) return name as ErrorContract;
   }
-  return null;
+  return KNOWN_SAC_IDS.has(contractId) ? "sac" : null;
 }
 
+/** Result code of a TransactionResult, looking through a fee-bump wrapper. */
 function resultCodeOf(errorResult: unknown): string | undefined {
   try {
-    const result = (errorResult as { result?: () => { switch?: () => { name: string } } })?.result?.();
-    return result?.switch?.().name;
+    const result = (errorResult as { result?: () => xdr.TransactionResultResult })?.result?.();
+    const code = result?.switch?.().name;
+    return code === "txFeeBumpInnerFailed" || code === "txFeeBumpInnerSuccess"
+      ? result!.innerResultPair().result().result().switch().name
+      : code;
   } catch {
     return undefined;
   }
 }
 
 function describeContractCode(name: string | undefined, code: number, contract: ErrorContract): DescribedError {
-  if (contract === "usdc") {
-    const kind = USDC_KINDS[code];
-    if (kind === "insufficient-balance") {
-      return {
-        kind,
-        errorCode: "kind.insufficient-balance",
-        code: "USDCInsufficientBalance",
-        message: messageFor("kind.insufficient-balance"),
-        contract,
-      };
-    }
-    if (kind === "no-trustline") {
-      return {
-        kind,
-        errorCode: "kind.no-trustline",
-        code: "USDCNoTrustline",
-        message: messageFor("kind.no-trustline"),
-        action: "enable-usdc",
-        contract,
-      };
-    }
+  if (contract === "sac") {
+    // Not USDC: neutral copy, and no USDC trustline action.
+    const entry = SAC_ERRORS[code];
     return {
-      kind: "contract",
+      kind: entry?.kind ?? "contract",
       errorCode: "kind.contract",
-      code: `USDCError${code}`,
-      message: `The USDC token contract rejected this (error ${code}).`,
+      code: `TokenContractError${code}`,
+      message: `The token contract rejected this (error ${code}).`,
+      contract,
+    };
+  }
+  if (contract === "usdc") {
+    const entry = SAC_ERRORS[code];
+    if (!entry) {
+      return {
+        kind: "contract",
+        errorCode: "kind.contract",
+        code: `USDCError${code}`,
+        message: `The USDC token contract rejected this (error ${code}).`,
+        contract,
+      };
+    }
+    const errorCode: ContractCode = `contract.usdc.${entry.name}`;
+    return {
+      kind: entry.kind,
+      errorCode,
+      code: USDC_CODE_ALIASES[code] ?? `USDC${entry.name}`,
+      message: messageFor(errorCode),
+      action: entry.action,
       contract,
     };
   }
@@ -291,10 +311,10 @@ function contractErrorName(contract: ContractName, code: number, fingerprint?: s
 }
 
 /** Turns anything thrown by the SDK, a binding or a wallet into a message for the user. */
-export function describeError(err: unknown, ctxOrContract: ContractName | ErrorContext = "marketCore"): DescribedError {
+export function describeError(err: unknown, ctxOrContract: ErrorContract | ErrorContext = "marketCore"): DescribedError {
   if (err instanceof UserFacingError) return err.described;
   const ctx: ErrorContext = typeof ctxOrContract === "string" ? { contract: ctxOrContract } : ctxOrContract;
-  const contract: ContractName = ctx.contract ?? "marketCore";
+  const contract: ErrorContract = ctx.contract ?? "marketCore";
   const text = [textOf(err), ctx.simulation?.error ?? ""].filter(Boolean).join(" ").trim();
 
   const resultCode = resultCodeOf(ctx.errorResult);
@@ -382,10 +402,15 @@ export function describeError(err: unknown, ctxOrContract: ContractName | ErrorC
   // before falling back to text matching (SAC codes collide with market-core's).
   const attributed = contractErrorFromEvents(ctx.simulation?.events);
   if (attributed) {
-    const role: ErrorContract = contractNameFor(attributed.contractId) ?? contract;
-    const name = role === "usdc" ? undefined : contractErrorName(role, attributed.code, role === contract ? ctx.deployedSpecFingerprint : undefined);
+    // An unresolved id under a token call is some other asset, never labelled USDC.
+    const role: ErrorContract = contractNameFor(attributed.contractId) ?? (isToken(contract) ? "sac" : contract);
+    const name = isToken(role) ? undefined : contractErrorName(role, attributed.code, role === contract ? ctx.deployedSpecFingerprint : undefined);
     return describeContractCode(name, attributed.code, role);
   }
+
+  // A token call's numbers mean SAC errors; decide before any market-core lookup.
+  const code = /Error\(Contract, #(\d+)\)/.exec(text);
+  if (code && isToken(contract)) return describeContractCode(undefined, Number(code[1]), contract);
 
   if (/archived|restore|expired.*footprint|footprint.*expired/i.test(text)) {
     return {
@@ -474,26 +499,28 @@ export function describeError(err: unknown, ctxOrContract: ContractName | ErrorC
     };
   }
 
-  const code = /Error\(Contract, #(\d+)\)/.exec(text);
-  if (code) {
-    const name = contractErrorName(contract, Number(code[1]), ctx.deployedSpecFingerprint);
-    return describeContractCode(name, Number(code[1]), contract);
-  }
+  // Token contracts have no binding table; they were handled above.
+  if (!isToken(contract)) {
+    if (code) {
+      const name = contractErrorName(contract, Number(code[1]), ctx.deployedSpecFingerprint);
+      return describeContractCode(name, Number(code[1]), contract);
+    }
 
-  // Bare-name matches: search caller's contract table first, then others, to avoid collisions.
-  const callerNames = Object.values(TABLES[contract]).map((e) => e.message);
-  const callerFound = callerNames.find((n) => new RegExp(`\\b${n}\\b`).test(text));
-  if (callerFound) {
-    return describeContractCode(callerFound, 0, contract);
-  }
-  const otherContracts = (["marketCore", "treasury", "resolver", "reasoningRegistry"] as const).filter(
-    (c) => c !== contract,
-  );
-  for (const other of otherContracts) {
-    const names = Object.values(TABLES[other]).map((e) => e.message);
-    const found = names.find((n) => new RegExp(`\\b${n}\\b`).test(text));
-    if (found) {
-      return describeContractCode(found, 0, other);
+    // Bare-name matches: search caller's contract table first, then others, to avoid collisions.
+    const callerNames = Object.values(TABLES[contract]).map((e) => e.message);
+    const callerFound = callerNames.find((n) => new RegExp(`\\b${n}\\b`).test(text));
+    if (callerFound) {
+      return describeContractCode(callerFound, 0, contract);
+    }
+    const otherContracts = (["marketCore", "treasury", "resolver", "reasoningRegistry"] as const).filter(
+      (c) => c !== contract,
+    );
+    for (const other of otherContracts) {
+      const names = Object.values(TABLES[other]).map((e) => e.message);
+      const found = names.find((n) => new RegExp(`\\b${n}\\b`).test(text));
+      if (found) {
+        return describeContractCode(found, 0, other);
+      }
     }
   }
 
@@ -524,7 +551,7 @@ export function describeError(err: unknown, ctxOrContract: ContractName | ErrorC
  */
 export function describeSubmission(
   response: rpc.Api.SendTransactionResponse,
-  contract: ContractName = "marketCore",
+  contract: ErrorContract = "marketCore",
 ): TxDescribedError {
   if (response.status === "TRY_AGAIN_LATER") {
     return {
@@ -544,12 +571,7 @@ export function describeSubmission(
   }
 
   // ERROR case
-  let resultCode: string | undefined;
-  try {
-    resultCode = response.errorResult?.result().switch().name;
-  } catch {
-    // ignore
-  }
+  const resultCode = resultCodeOf(response.errorResult);
 
   if (resultCode === "txBadSeq") {
     return {

@@ -24,7 +24,7 @@ import {
   readDeadline,
   type ExpiryEffect,
 } from "@/lib/stellar/resolution-deadline";
-import { describeError, UserFacingError, type ContractName } from "@/lib/stellar/errors";
+import { describeError, UserFacingError, type ContractName, type ErrorContract } from "@/lib/stellar/errors";
 import { priceYesBps, settleValue } from "@/lib/stellar/generated/fpmm";
 import type { Config, Market as OnChainMarket, Position } from "@/lib/stellar/generated/market-core";
 import { readTradeSnapshot, type TradeSnapshot } from "@/lib/stellar/ledger-entries";
@@ -100,7 +100,7 @@ import { toRecord, tradeInvalidationKeys, type TrackedKind } from "@/lib/stellar
 import { useTxTracker } from "@/lib/stellar/tx-tracker";
 import { useUpdatePending } from "@/lib/pwa/update-context";
 import { useWalletAddress, useWalletNetwork, useWalletSigner } from "@/lib/stellar/WalletProvider";
-import { TxLifecycle } from "@/lib/stellar/tx-lifecycle";
+import { TxLifecycle, type AwaitTracked } from "@/lib/stellar/tx-lifecycle";
 import type { FootprintTransaction } from "@/lib/stellar/footprint-tx";
 
 export { stellarKeys } from "@/lib/stellar/hooks/keys";
@@ -823,12 +823,30 @@ function confirmedAmount(value: xdr.ScVal | undefined): bigint {
   return decoded;
 }
 
-export function useTxRunner(contract: ContractName) {
+export function useTxRunner(contract: ErrorContract) {
   const { networkEpoch, assertNetworkCurrent } = useWalletNetwork();
   const [runner] = useState(() => new TxLifecycle<unknown>({ server: () => rpcServer(), contract }));
   const phase = useSyncExternalStore(runner.subscribe, runner.getSnapshot, runner.getSnapshot);
   const supersede = useCallback(() => runner.supersedeSigning(), [runner]);
   const setRetryNotice = useCallback((reason?: QueueRunContext["retryReason"]) => runner.setRetryNotice(reason), [runner]);
+  // On unmount the tracker takes over confirmation, leaving one poller.
+  const { waitFor } = useTxTracker();
+  const waitForRef = useRef(waitFor);
+  const mounted = useRef(true);
+  useEffect(() => {
+    waitForRef.current = waitFor;
+  }, [waitFor]);
+  const handoff = useCallback(() => {
+    const awaitTracked: AwaitTracked = (hash, signal) => waitForRef.current(hash, signal);
+    runner.handoff(awaitTracked);
+  }, [runner]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      handoff();
+    };
+  }, [handoff]);
   const start = useCallback(<T, R = T>(tx: AssembledTransaction<T>, parse: (v: xdr.ScVal | undefined) => R, onHash?: (hash: string) => void, onPrompt?: () => void, deadline?: TransactionDeadline) => {
     // Captured before signing: a wallet switch or contract upgrade mid-signature blocks submission.
     const rpcEpoch = rpcNetworkEpoch();
@@ -837,6 +855,8 @@ export function useTxRunner(contract: ContractName) {
       assertRpcNetwork(rpcEpoch);
     };
     const run = runner.run(tx as AssembledTransaction<unknown>, parse, onHash, beforeSubmit, onPrompt, deadline) as Promise<{ value: R; txHash: string; ledger: number }>;
+    // The component unmounted during review, before this run existed.
+    if (!mounted.current) handoff();
     if (!DEBUG_ENABLED) return run;
     const method = `submit:${String((tx as { options?: { method?: string } }).options?.method ?? "tx")}`;
     return run.then(
@@ -849,7 +869,7 @@ export function useTxRunner(contract: ContractName) {
         throw err;
       },
     );
-  }, [runner, contract, networkEpoch, assertNetworkCurrent]);
+  }, [runner, contract, handoff, networkEpoch, assertNetworkCurrent]);
   return { phase, start, supersede, setRetryNotice };
 }
 
@@ -1216,7 +1236,7 @@ export async function prepareUsdcTransfer(
     undefined,
     opts?.timeoutInSeconds !== undefined ? { timeoutInSeconds: opts.timeoutInSeconds } : {},
   );
-  simulated(tx, "marketCore");
+  simulated(tx, "usdc");
   return {
     tx,
     kind: "usdc-transfer",
@@ -1231,7 +1251,7 @@ export async function submitPrepared<T>(
   prepared: PreparedWrite,
 ): Promise<{ value: T; txHash: string | null; ledger: number | null }> {
   await assertBuiltForCurrentWasm(prepared);
-  const contract = prepared.contract === "usdc" || prepared.contract === "none" ? "marketCore" : prepared.contract;
+  const contract = prepared.contract === "none" ? "marketCore" : prepared.contract;
   return submit(prepared.tx as AssembledTransaction<unknown>, contract) as Promise<{ value: T; txHash: string | null; ledger: number | null }>;
 }
 
@@ -1381,9 +1401,11 @@ export function runQueuedWrite<T>(
  * min_shares_out = minOut(quote, slippageBps), so slippage is enforced
  * on-chain (SlippageExceeded otherwise).
  *
- * Unmount safety: The underlying TxLifecycle runner keeps polling if the component
- * unmounts so React Query's mutation promise resolves and onSuccess cache invalidations
- * complete reliably.
+ * Unmount safety: once submitted, the runner stops polling on unmount and the mutation
+ * settles from the transaction tracker, so there is one poller and onSuccess still runs.
+ * `value` amounts are then undefined; don't rely on them after unmount. A run that has
+ * not submitted yet rejects with MONITORING_DETACHED. Polling always ends by ledger-time
+ * expiry or TX_POLL_MAX_MS (CONFIRMATION_UNKNOWN).
  */
 export function useBuy() {
   const guard = useWriteGuard("marketCore");
@@ -2244,7 +2266,7 @@ export interface UsdcTransferParams {
 export function useUsdcTransfer() {
   const guard = useWriteGuard("usdc");
   const queryClient = useQueryClient();
-  const runner = useTxRunner("marketCore");
+  const runner = useTxRunner("usdc");
   const tracker = useTxTracker();
 
   const mutation = useMutation({
@@ -2278,7 +2300,7 @@ export function useUsdcTransfer() {
       queryClient.invalidateQueries({ queryKey: stellarKeys.balance(d.holder) });
     },
     onError: (error) => {
-      const kind = describeError(error).kind;
+      const kind = describeError(error, "usdc").kind;
       if (kind === "rejected") addBreadcrumb("wallet", "transfer signature rejected");
       else reportError(error, { feature: "premium" });
     },
@@ -2684,7 +2706,7 @@ export function useSubmitMultisig() {
       assertNetworkCurrent?.(networkEpoch);
       const lifecycle = new TxLifecycle({
         server: () => server,
-        contract: "marketCore",
+        contract: session.kind === "transfer" ? "usdc" : "marketCore",
         onHash: (txHash) => {
           tracker.track({
             hash: txHash,
