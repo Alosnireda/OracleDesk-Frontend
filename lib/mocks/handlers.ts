@@ -94,13 +94,20 @@ export const handlers = [
     return ok(trace);
   }),
 
-  // Auth
-  http.get("*/api/v1/auth/challenge", async () => {
+  // Auth — backend mounts POST /challenge and POST /verify (not GET, not /login)
+  http.post("*/api/v1/auth/challenge", async () => {
     await delay(30);
-    return ok({ xdr: "MOCK_XDR_CHALLENGE_0000000000000000000000000000000000000000" });
+    // Return an AuthChallenge shaped like the real backend response.
+    // The XDR is a minimal valid base64 placeholder; real XDR comes from the
+    // buildBackendChallenge helper used in tests.
+    return ok({
+      transaction: btoa("MOCK_XDR_CHALLENGE_0000000000000000000000000000000000000000"),
+      networkPassphrase: "Test SDF Network ; September 2015",
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    });
   }),
 
-  http.post("*/api/v1/auth/login", async () => {
+  http.post("*/api/v1/auth/verify", async () => {
     await delay(60);
     return ok({ token: "mock-jwt-token", walletAddress: MOCK_USER.address });
   }),
