@@ -8,6 +8,7 @@ import {
   verifyResolutionCommitment,
   type ResolutionVerificationResult,
 } from "@/lib/stellar/resolution-spec";
+import { formatHashHex } from "@/lib/stellar/market-question";
 import { ResolutionDeadlineCard } from "@/components/market/resolution-deadline-card";
 
 const SourceTag = ({ source }: { source: "chain" | "backend" }) => (
@@ -37,14 +38,6 @@ export interface ResolverStatusPanelProps {
   marketStatus?: string;
   resolutionHash?: Buffer | Uint8Array | string | null;
   resolutionSpec?: ResolutionSpec | null;
-  /**
-   * The resolution_hash committed on-chain in the market-core/resolver contract.
-   */
-  resolutionHash?: Buffer | Uint8Array | string | null;
-  /**
-   * Optional market status from market-core (e.g. "Active", "Resolving", "Resolved").
-   */
-  marketStatus?: string;
   className?: string;
 }
 
@@ -54,8 +47,6 @@ export function ResolverStatusPanel({
   marketStatus,
   resolutionHash,
   resolutionSpec,
-  resolutionHash,
-  marketStatus,
   className = "",
 }: ResolverStatusPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -229,19 +220,5 @@ export function ResolverStatusPanel({
         </div>
       )}
     </div>
-  );
-}
-
-function SourceTag({ source }: { source: "chain" | "backend" }) {
-  return (
-    <span
-      className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ml-1 ${
-        source === "chain"
-          ? "bg-secondary/15 text-secondary"
-          : "bg-surface-container-high text-on-surface-variant"
-      }`}
-    >
-      {source}
-    </span>
   );
 }
