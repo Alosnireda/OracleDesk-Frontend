@@ -11,6 +11,8 @@ import {
   storeAuthSession,
   isAuthError,
   replaceToken,
+  getTokenReceivedAt,
+  ApiError,
   type ApiRequestOptions,
 } from "./client";
 import { validateSEP10Challenge, type SEP10ValidationError } from "@/lib/stellar/sep10-validator";
@@ -21,10 +23,11 @@ import { NetworkMismatchError } from "@/lib/stellar/network-check";
 import { sha256Hex } from "@/lib/stellar/trace";
 import { withOperation, type TraceCtx } from "@/lib/observability/tracing";
 import { AuthChallengeSchema } from "./schemas";
-import { decodeJWT } from "./jwt-manager";
+import { decodeJWT, timingOf } from "./jwt-manager";
 import { solvePow } from "@/lib/auth/pow-runner";
 import { baseAccountOf } from "@/lib/auth/pow";
 import { UserFacingError } from "@/lib/stellar/errors";
+import { parseLoginIdentity, type LoginIdentity } from "@/lib/auth/login-identity";
 
 export interface PowProgress {
   tried: number;
@@ -83,10 +86,10 @@ export interface AuthChallenge {
 }
 
 export async function requestChallenge(
-  address: string,
+  identity: LoginIdentity,
   options?: RequestChallengeOptions,
 ): Promise<AuthChallenge> {
-  const account = baseAccountOf(address);
+  const account = baseAccountOf(identity.account);
   let attempts = 0;
   let currentPow: { nonce: string; salt: string } | undefined = undefined;
 
@@ -94,8 +97,8 @@ export async function requestChallenge(
     attempts++;
     try {
       const payload: { address: string; memo?: string; pow?: { nonce: string; salt: string } } = {
-        address,
-        ...(options?.memo ? { memo: options.memo } : {}),
+        address: identity.challengeAccount,
+        ...(identity.subIdKind === "MEMO" && identity.subId ? { memo: identity.subId } : {}),
         ...(currentPow ? { pow: currentPow } : {}),
       };
 
@@ -425,11 +428,14 @@ export async function stepUpWithWallet(
 }
 
 /** True when the in-memory bearer token is past its JWT `exp` (or missing). Cookie sessions return false. */
-export function isStoredTokenExpired(): boolean {
-  if (SESSION_MODE === "cookie") return false;
+export function isStoredTokenExpired(now = Date.now(), leewayMs = 30_000): boolean {
+  if (SESSION_MODE === "cookie") return true;
   const token = getStoredToken();
   if (!token) return true;
-  const payload = decodeJWT(token);
-  if (!payload || typeof payload.exp !== "number") return true;
-  return payload.exp * 1000 <= Date.now();
+  const receivedAt = getTokenReceivedAt() ?? now;
+  const timing = timingOf(token, receivedAt);
+  const exp = timing?.exp ?? decodeJWT(token)?.exp;
+  if (typeof exp !== "number") return true;
+  const deviceExpiry = exp * 1000 - (timing?.skewMs ?? 0);
+  return now >= deviceExpiry - leewayMs;
 }
