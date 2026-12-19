@@ -176,6 +176,12 @@ export function validateSEP10Challenge(
 /**
  * Extract the challenge token from a ManageData operation.
  * The token is stored in the operation's value field.
+ *
+ * SEP-10 challenges may contain 1 or 2 ManageData operations (the second being
+ * the web_auth_domain op added by buildChallengeTx when webAuthDomain is set).
+ * The auth token is in the first op, identified by its key ending in " auth"
+ * or simply by being the first ManageData op whose key does not equal
+ * "web_auth_domain".
  */
 export function extractChallengeToken(xdr: string): string | null {
   const parsed = parseTransactionXDR(xdr);
@@ -184,14 +190,16 @@ export function extractChallengeToken(xdr: string): string | null {
   const { transaction: tx } = parsed;
   const innerTx = getInnerTransaction(tx);
 
-  if (innerTx.operations.length !== 1) return null;
-
-  const operation = innerTx.operations[0];
-  if (operation.type !== "manageData") return null;
+  // Find the home-domain auth op: the first manageData op that is not the
+  // server-sourced web_auth_domain op.
+  const authOp = innerTx.operations.find(
+    (op) => op.type === "manageData" && op.name !== "web_auth_domain",
+  );
+  if (!authOp || authOp.type !== "manageData") return null;
 
   // ManageData value is stored as a Buffer, convert to base64
-  if (operation.value) {
-    return Buffer.from(operation.value).toString("base64");
+  if (authOp.value) {
+    return Buffer.from(authOp.value).toString("base64");
   }
 
   return null;
