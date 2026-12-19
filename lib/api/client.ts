@@ -265,6 +265,8 @@ const TOKEN_KEY = "oracledesk_token";
 const USER_ID_KEY = "oracledesk_user_id";
 const WALLET_KEY = "oracledesk_wallet";
 const SESSION_KEY = "oracledesk_session_id";
+export const IDENTITY_KEY = "oracledesk_identity_key";
+export const TOKEN_RECEIVED_AT_KEY = "oracledesk_token_received_at";
 const CSRF_COOKIE = "od_csrf";
 
 /** CSRF token for cookie mode, kept in memory and re-read from the cookie on load. */
@@ -378,11 +380,20 @@ export function getStoredSessionId() {
   return id;
 }
 
+export function getTokenReceivedAt(): number | null {
+  const storage = getBrowserStorage();
+  const raw = storage?.getItem(TOKEN_RECEIVED_AT_KEY);
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
 export function storeAuthSession(session: {
   token?: string;
   userId: string;
   walletAddress: string;
   csrfToken?: string;
+  identityKey?: string;
 }) {
   const storage = getBrowserStorage();
   // The wallet address is a UI hint in cookie mode, never proof of a session.
@@ -390,16 +401,20 @@ export function storeAuthSession(session: {
   if (!storage?.getItem(SESSION_KEY)) {
     try { storage?.setItem(SESSION_KEY, crypto.randomUUID()); } catch { /* private mode */ }
   }
+  if (session.identityKey) storage?.setItem(IDENTITY_KEY, session.identityKey);
+  else storage?.removeItem(IDENTITY_KEY);
   // Never persist bearer JWTs in web storage.
   storage?.removeItem(TOKEN_KEY);
   storage?.removeItem(USER_ID_KEY);
   if (SESSION_MODE === "cookie") {
     confirmedSessionWallet = session.walletAddress;
+    storage?.removeItem(TOKEN_RECEIVED_AT_KEY);
     if (session.csrfToken) setCsrfToken(session.csrfToken);
   } else {
     bearerToken = session.token ?? null;
     bearerUserId = session.userId;
     bearerWallet = session.walletAddress;
+    storage?.setItem(TOKEN_RECEIVED_AT_KEY, String(Date.now()));
   }
   sessionListeners.forEach((listener) => listener());
 }
@@ -427,6 +442,7 @@ export function replaceToken(
   bearerToken = next.token;
   bearerUserId = next.userId;
   bearerWallet = next.walletAddress;
+  storage?.setItem(TOKEN_RECEIVED_AT_KEY, String(Date.now()));
   tokenRotatedListeners.forEach((listener) => listener());
   return true;
 }
@@ -439,7 +455,7 @@ export function getStoredSessionWallet() {
 
 export function getStoredIdentityKey() {
   const storage = getBrowserStorage();
-  return bearerToken ? bearerWallet ?? storage?.getItem(WALLET_KEY) : null;
+  return storage?.getItem(IDENTITY_KEY) ?? (bearerToken ? bearerWallet ?? storage?.getItem(WALLET_KEY) : null);
 }
 
 export function clearAuthSession() {
@@ -447,6 +463,8 @@ export function clearAuthSession() {
   storage?.removeItem(TOKEN_KEY);
   storage?.removeItem(USER_ID_KEY);
   storage?.removeItem(WALLET_KEY);
+  storage?.removeItem(IDENTITY_KEY);
+  storage?.removeItem(TOKEN_RECEIVED_AT_KEY);
   storage?.removeItem(SESSION_KEY);
   confirmedSessionWallet = null;
   csrfToken = null;
